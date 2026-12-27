@@ -28,21 +28,21 @@
   </section>
   <section id="scan" hidden>
     <select id="pilih"></select>
-    <div id="kamera"></div>
+    <video id="kamera" playsinline muted autoplay></video>
     <div id="hasil">Arahkan QR kartu ke kamera</div>
     <div id="wa"></div>
     <button id="ulang" class="kecil">Kirim ulang WA gagal</button>
     <button id="ganti" class="kecil">Pengaturan</button>
   </section>
 </main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script>
 (function () {
   var el = function (i) { return document.getElementById(i); };
   var ambil = function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
   var taruh = function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} };
   var conf = { url: ambil('sc_url'), kios: ambil('sc_kios') };
-  var pembaca, kartu = {}, baru = {}, urut = 0, antre = [], mengirim = false, audio;
+  var aliran, jalan = 0, kartu = {}, baru = {}, urut = 0, antre = [], mengirim = false, audio;
 
   function panggil(isi) {
     isi.kios = conf.kios;
@@ -80,10 +80,10 @@
     bunyi(true);
     layar(s ? s[0] : 'Memproses...', s ? s[1] + ' - mencatat...' : 'Tunggu sebentar');
     panggil({ aksi: 'tap', kode: k }).then(function (h) {
-      if (h.adaWa && !h.dobel) { antre.push(h.baris); kirim(); }
+      if (h.adaWa) { antre.push(h.baris); kirim(); }
       if (!h.ok) { bunyi(false); return layar(h.pesan, '', 'salah'); }
       if (nomor !== urut) return; // sudah ada scan yang lebih baru di layar
-      if (h.dobel) return layar(h.nama, h.kelas + ' - sudah tercatat ' + h.jenis + ' ' + h.jam, 'awas');
+      if (h.dobel) return layar(h.nama, h.kelas + ' - sudah tercatat ' + h.jenis + ' ' + h.jam + (h.statusWa ? ' | WA: ' + h.statusWa : ''), 'awas');
       layar(h.nama, h.kelas + ' - ' + h.jenis + ' ' + h.jam + (h.ket ? ' - ' + h.ket : '') + (h.adaWa ? '' : ' (nomor WA belum ada)'), h.ket ? 'awas' : 'ok');
     }).catch(function (e) {
       delete baru[k]; bunyi(false);
@@ -91,24 +91,57 @@
     });
   }
 
-  function nyalakan(id) {
-    var mulai = function () { return pembaca.start(id || { facingMode: 'environment' }, { fps: 15 }, terbaca, function () {}); };
-    var siap = pembaca ? pembaca.stop().catch(function () {}) : Promise.resolve();
-    return siap.then(function () { pembaca = pembaca || new Html5Qrcode('kamera', { formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE], verbose: false }); return mulai(); });
+  var kanvas = document.createElement('canvas'), gambar = kanvas.getContext('2d', { willReadFrequently: true });
+
+  function matikan() {
+    jalan++;
+    if (aliran) aliran.getTracks().forEach(function (t) { t.stop(); });
+    aliran = null;
   }
+
+  // Tiap bingkai diperiksa. Lebar dibatasi 640 px agar pembacaan ringan dan cepat.
+  function pindai(giliran) {
+    if (giliran !== jalan) return;
+    var v = el('kamera');
+    if (v.readyState >= 2 && v.videoWidth) {
+      var skala = Math.min(1, 640 / v.videoWidth);
+      kanvas.width = Math.round(v.videoWidth * skala); kanvas.height = Math.round(v.videoHeight * skala);
+      gambar.drawImage(v, 0, 0, kanvas.width, kanvas.height);
+      var d = gambar.getImageData(0, 0, kanvas.width, kanvas.height);
+      var qr = window.jsQR(d.data, d.width, d.height, { inversionAttempts: 'dontInvert' });
+      if (qr && qr.data) terbaca(qr.data);
+    }
+    requestAnimationFrame(function () { pindai(giliran); });
+  }
+
+  function nyalakan(id) {
+    matikan();
+    var giliran = jalan;
+    var video = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+    if (id) video.deviceId = { exact: id }; else video.facingMode = { ideal: 'environment' };
+    return navigator.mediaDevices.getUserMedia({ video: video, audio: false }).then(function (str) {
+      if (giliran !== jalan) return str.getTracks().forEach(function (t) { t.stop(); });
+      aliran = str;
+      var v = el('kamera'); v.srcObject = str; v.play().catch(function () {});
+      pindai(giliran);
+    });
+  }
+
+  function isiPilihan() {
+    return navigator.mediaDevices.enumerateDevices().then(function (semua) {
+      var cam = semua.filter(function (d) { return d.kind === 'videoinput'; }), s = el('pilih');
+      s.textContent = '';
+      cam.forEach(function (c, i) { s.add(new Option(c.label || 'Kamera ' + (i + 1), c.deviceId)); });
+      if (aliran) s.value = aliran.getVideoTracks()[0].getSettings().deviceId;
+    });
+  }
+
   function mulai() {
     el('atur').hidden = true; el('scan').hidden = false;
-    if (!window.Html5Qrcode) return layar('Pustaka scanner gagal dimuat', 'Cek internet lalu muat ulang', 'salah');
+    if (!window.jsQR) return layar('Pustaka scanner gagal dimuat', 'Cek internet lalu muat ulang', 'salah');
     panggil({ aksi: 'daftar' }).then(function (d) { kartu = d; }).catch(function (e) { el('wa').textContent = 'Daftar kartu gagal dimuat: ' + e.message; });
-    Html5Qrcode.getCameras().then(function (cam) {
-      if (!cam.length) throw new Error('Kamera tidak ditemukan');
-      var s = el('pilih'); s.textContent = '';
-      cam.forEach(function (c, i) { s.add(new Option(c.label || 'Kamera ' + (i + 1), c.id)); });
-      var belakang = cam.filter(function (c) { return /back|belakang|rear|environment/i.test(c.label); })[0];
-      var lama = cam.filter(function (c) { return c.id === ambil('sc_cam'); })[0];
-      s.value = (lama || belakang || cam[0]).id;
-      return nyalakan(s.value);
-    }).catch(function (e) { layar('Kamera tidak bisa dibuka', (e.message || e) + '. Izinkan akses kamera.', 'salah'); });
+    nyalakan(ambil('sc_cam')).catch(function () { return nyalakan(''); }).then(isiPilihan)
+      .catch(function (e) { layar('Kamera tidak bisa dibuka', (e.message || e) + '. Izinkan akses kamera.', 'salah'); });
   }
 
   el('url').value = conf.url; el('kios').value = conf.kios;
@@ -118,7 +151,7 @@
     taruh('sc_url', conf.url); taruh('sc_kios', conf.kios); mulai();
   };
   el('pilih').onchange = function () { taruh('sc_cam', this.value); nyalakan(this.value); };
-  el('ganti').onclick = function () { if (pembaca) pembaca.stop().catch(function () {}); pembaca = null; el('kamera').textContent = ''; el('scan').hidden = true; el('atur').hidden = false; };
+  el('ganti').onclick = function () { matikan(); el('scan').hidden = true; el('atur').hidden = false; };
   el('ulang').onclick = function () {
     panggil({ aksi: 'tertunda' }).then(function (l) {
       if (!l.length) el('wa').textContent = 'Tidak ada WA tertunda.';
