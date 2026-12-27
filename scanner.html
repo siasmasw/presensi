@@ -32,6 +32,7 @@
     <div id="hasil">Arahkan QR kartu ke kamera</div>
     <div id="wa"></div>
     <button id="ulang" class="kecil">Kirim ulang WA gagal</button>
+    <button id="bagi" class="kecil">Salin link untuk perangkat lain</button>
     <button id="ganti" class="kecil">Pengaturan</button>
   </section>
 </main>
@@ -144,6 +145,19 @@
       .catch(function (e) { layar('Kamera tidak bisa dibuka', (e.message || e) + '. Izinkan akses kamera.', 'salah'); });
   }
 
+  // Link pemasangan: data ada di belakang tanda # sehingga tidak dikirim ke server GitHub.
+  var q = new URLSearchParams(location.hash.slice(1));
+  if (q.get('u') && q.get('k') && /^https:\/\/script\.google\.com\/.+\/exec$/.test(q.get('u'))) {
+    conf.url = q.get('u'); conf.kios = q.get('k');
+    taruh('sc_url', conf.url); taruh('sc_kios', conf.kios);
+    history.replaceState(null, '', location.pathname); // hapus dari kolom alamat
+  }
+  el('bagi').onclick = function () {
+    var link = location.origin + location.pathname + '#' + new URLSearchParams({ u: conf.url, k: conf.kios });
+    var manual = function () { prompt('Salin link ini (rahasia):', link); };
+    if (!navigator.clipboard) return manual();
+    navigator.clipboard.writeText(link).then(function () { alert('Link tersalin. Kirim hanya ke perangkat petugas gerbang.'); }, manual);
+  };
   el('url').value = conf.url; el('kios').value = conf.kios;
   el('simpan').onclick = function () {
     conf.url = el('url').value.trim(); conf.kios = el('kios').value.trim();
