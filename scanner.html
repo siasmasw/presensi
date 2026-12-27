@@ -42,7 +42,7 @@
   var ambil = function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
   var taruh = function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} };
   var conf = { url: ambil('sc_url'), kios: ambil('sc_kios') };
-  var pembaca, sibuk = false, terakhir = '', waktu = 0, antre = [], mengirim = false, audio;
+  var pembaca, kartu = {}, baru = {}, urut = 0, antre = [], mengirim = false, audio;
 
   function panggil(isi) {
     isi.kios = conf.kios;
@@ -71,28 +71,35 @@
       .catch(function (e) { el('wa').textContent = 'WA gagal: ' + e.message; })
       .then(function () { antre.shift(); mengirim = false; kirim(); });
   }
+  // Nama tampil seketika; pencatatan berjalan di belakang, kartu berikutnya bisa langsung discan.
   function terbaca(kode) {
-    var kini = Date.now();
-    if (sibuk || (kode === terakhir && kini - waktu < 6000)) return;
-    sibuk = true; terakhir = kode; waktu = kini;
-    bunyi(true); layar('Memproses...', 'Tunggu sebentar');
-    panggil({ aksi: 'tap', kode: kode }).then(function (h) {
+    var kini = Date.now(), k = kode.trim().toUpperCase();
+    if (baru[k] && kini - baru[k] < 8000) return;
+    baru[k] = kini;
+    var nomor = ++urut, s = kartu[k];
+    bunyi(true);
+    layar(s ? s[0] : 'Memproses...', s ? s[1] + ' - mencatat...' : 'Tunggu sebentar');
+    panggil({ aksi: 'tap', kode: k }).then(function (h) {
+      if (h.adaWa && !h.dobel) { antre.push(h.baris); kirim(); }
       if (!h.ok) { bunyi(false); return layar(h.pesan, '', 'salah'); }
+      if (nomor !== urut) return; // sudah ada scan yang lebih baru di layar
       if (h.dobel) return layar(h.nama, h.kelas + ' - sudah tercatat ' + h.jenis + ' ' + h.jam, 'awas');
       layar(h.nama, h.kelas + ' - ' + h.jenis + ' ' + h.jam + (h.ket ? ' - ' + h.ket : '') + (h.adaWa ? '' : ' (nomor WA belum ada)'), h.ket ? 'awas' : 'ok');
-      if (h.adaWa) { antre.push(h.baris); kirim(); }
-    }).catch(function (e) { bunyi(false); terakhir = ''; layar('GAGAL, scan ulang', e.message, 'salah'); })
-      .then(function () { waktu = Date.now(); sibuk = false; });
+    }).catch(function (e) {
+      delete baru[k]; bunyi(false);
+      layar('GAGAL: ' + (s ? s[0] : k), 'Scan ulang kartu ini. ' + e.message, 'salah');
+    });
   }
 
   function nyalakan(id) {
-    var mulai = function () { return pembaca.start(id || { facingMode: 'environment' }, { fps: 10 }, terbaca, function () {}); };
+    var mulai = function () { return pembaca.start(id || { facingMode: 'environment' }, { fps: 15 }, terbaca, function () {}); };
     var siap = pembaca ? pembaca.stop().catch(function () {}) : Promise.resolve();
-    return siap.then(function () { pembaca = pembaca || new Html5Qrcode('kamera'); return mulai(); });
+    return siap.then(function () { pembaca = pembaca || new Html5Qrcode('kamera', { formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE], verbose: false }); return mulai(); });
   }
   function mulai() {
     el('atur').hidden = true; el('scan').hidden = false;
     if (!window.Html5Qrcode) return layar('Pustaka scanner gagal dimuat', 'Cek internet lalu muat ulang', 'salah');
+    panggil({ aksi: 'daftar' }).then(function (d) { kartu = d; }).catch(function (e) { el('wa').textContent = 'Daftar kartu gagal dimuat: ' + e.message; });
     Html5Qrcode.getCameras().then(function (cam) {
       if (!cam.length) throw new Error('Kamera tidak ditemukan');
       var s = el('pilih'); s.textContent = '';
