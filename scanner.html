@@ -145,15 +145,21 @@
       .catch(function (e) { layar('Kamera tidak bisa dibuka', (e.message || e) + '. Izinkan akses kamera.', 'salah'); });
   }
 
+  // Alamat aplikasi bawaan. Kode kios JANGAN ditulis di sini.
+  var URL_BAWAAN = 'https://script.google.com/macros/s/AKfycbybg4E7t4UaMmTj3ckD8QwoR9EjjNThYMFZozTHH47BffOEtYuipeKkuVTJLbG9y_ZO/exec';
+  if (!conf.url) conf.url = URL_BAWAAN;
+
   // Link pemasangan: data ada di belakang tanda # sehingga tidak dikirim ke server GitHub.
   var q = new URLSearchParams(location.hash.slice(1));
-  if (q.get('u') && q.get('k') && /^https:\/\/script\.google\.com\/.+\/exec$/.test(q.get('u'))) {
-    conf.url = q.get('u'); conf.kios = q.get('k');
+  var alamat = q.get('u') || URL_BAWAAN;
+  if (q.get('k') && /^https:\/\/script\.google\.com\/.+\/exec$/.test(alamat)) {
+    conf.url = alamat; conf.kios = q.get('k');
     taruh('sc_url', conf.url); taruh('sc_kios', conf.kios);
     history.replaceState(null, '', location.pathname); // hapus dari kolom alamat
   }
   el('bagi').onclick = function () {
-    var link = location.origin + location.pathname + '#' + new URLSearchParams({ u: conf.url, k: conf.kios });
+    var data = conf.url === URL_BAWAAN ? { k: conf.kios } : { u: conf.url, k: conf.kios };
+    var link = location.origin + location.pathname + '#' + new URLSearchParams(data);
     var manual = function () { prompt('Salin link ini (rahasia):', link); };
     if (!navigator.clipboard) return manual();
     navigator.clipboard.writeText(link).then(function () { alert('Link tersalin. Kirim hanya ke perangkat petugas gerbang.'); }, manual);
