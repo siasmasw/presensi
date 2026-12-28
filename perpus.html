@@ -65,19 +65,32 @@ $('masuk').onsubmit = async e => {
     $('sandi').value = '';
     $('masuk').hidden = true; $('utama').hidden = false;
     reset();
+    if (!hidup) $('nyala').click();
   } catch (err) { tampil(err.message); }
 };
 
 function reset() {
-  anggota = null; akhir = ''; $('ganti').hidden = true;
+  clearTimeout(jeda); anggota = null; akhir = ''; $('ganti').hidden = true;
   tampil('Scan kartu anggota.');
 }
+
+let suara, jeda;
+function bunyi(ok) {
+  try {
+    suara = suara || new AudioContext();
+    const o = suara.createOscillator(), g = suara.createGain();
+    o.frequency.value = ok ? 1200 : 250; g.gain.value = 0.2;
+    o.connect(g); g.connect(suara.destination); o.start(); o.stop(suara.currentTime + (ok ? 0.12 : 0.4));
+  } catch (e) {}
+}
+// Tanpa scan 30 detik, kembali siap untuk anggota berikutnya.
+function tunggu() { clearTimeout(jeda); if (anggota) jeda = setTimeout(reset, 30000); }
 
 async function proses(kode) {
   kode = kode.trim();
   const kini = Date.now();
   if (!kode || sibuk || (kode === akhir && kini - waktu < 5000)) return;
-  sibuk = true; akhir = kode; tampil('Memproses...');
+  sibuk = true; akhir = kode; clearTimeout(jeda); tampil('Memproses...');
   try {
     if (mode === 'kunjungan') {
       const h = await api({ aksi: 'kunjungan', kode });
@@ -90,11 +103,13 @@ async function proses(kode) {
       const h = await api({ aksi: mode, kode: anggota.id, buku: kode });
       tampil(anggota.nama + '\n' + h.message);
     }
+    bunyi(true);
   } catch (err) {
+    bunyi(false);
     tampil(err.message);
     if (/Sesi berakhir/.test(err.message)) { $('masuk').hidden = false; $('utama').hidden = true; }
   }
-  waktu = Date.now(); sibuk = false;
+  waktu = Date.now(); sibuk = false; tunggu();
 }
 
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
