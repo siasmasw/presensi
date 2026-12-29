@@ -86,6 +86,16 @@ function bunyi(ok) {
 // Tanpa scan 30 detik, kembali siap untuk anggota berikutnya.
 function tunggu() { clearTimeout(jeda); if (anggota) jeda = setTimeout(reset, 30000); }
 
+// Barcode garis pada kartu tidak punya angka pemeriksa, jadi bisa salah baca.
+// Hasil kamera baru dipakai setelah dua kali terbaca sama. QR langsung dipakai.
+let calon = '', jumlah = 0;
+function dariKamera(kode, hasil) {
+  const format = hasil && hasil.result && hasil.result.format && hasil.result.format.formatName;
+  if (format === 'QR_CODE') return proses(kode);
+  if (kode === calon) jumlah++; else { calon = kode; jumlah = 1; }
+  if (jumlah >= 2) { calon = ''; jumlah = 0; proses(kode); }
+}
+
 async function proses(kode) {
   kode = kode.trim();
   const kini = Date.now();
@@ -128,7 +138,7 @@ $('nyala').onclick = async () => {
       experimentalFeatures: { useBarCodeDetectorIfSupported: true }
     });
     if (hidup) { await cam.stop(); hidup = false; }
-    else { await cam.start({ facingMode: 'environment' }, { fps: 10, videoConstraints: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, qrbox: (w, h) => { return { width: Math.floor(w * 0.95), height: Math.floor(h * 0.7) }; } }, proses); hidup = true; }
+    else { await cam.start({ facingMode: 'environment' }, { fps: 10, videoConstraints: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, qrbox: (w, h) => { return { width: Math.floor(w * 0.95), height: Math.floor(Math.min(h * 0.7, w * 0.5)) }; } }, dariKamera); hidup = true; }
     $('nyala').textContent = hidup ? 'Matikan Kamera' : 'Nyalakan Kamera';
   } catch (err) { tampil('Kamera tidak bisa dibuka. Izinkan akses kamera di browser.\n' + err); }
 };
