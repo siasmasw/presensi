@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scan Perpustakaan</title>
 <style>
-  body{font-family:system-ui,sans-serif;max-width:480px;margin:auto;padding:12px;text-align:center}
+  body{font-family:system-ui,sans-serif;max-width:560px;margin:auto;padding:12px;text-align:center}
   input,button{font-size:1rem;padding:10px;margin:4px 0;width:100%;box-sizing:border-box}
   .baris{display:flex;gap:6px}
   .aktif{background:#1e3a8a;color:#fff}
@@ -22,6 +22,7 @@
   @keyframes putar{to{transform:rotate(360deg)}}
   @keyframes goyang{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
   @keyframes muncul{from{opacity:0;transform:translateY(8px)}}
+  #kamera video{width:100%!important;border-radius:8px}
 </style>
 </head>
 <body>
@@ -193,7 +194,7 @@ $('nyala').onclick = () => jalan($('nyala'), async () => {
       experimentalFeatures: { useBarCodeDetectorIfSupported: true }
     });
     if (hidup) { await cam.stop(); hidup = false; }
-    else { await cam.start({ facingMode: 'environment' }, { fps: 10, videoConstraints: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, qrbox: (w, h) => { return { width: Math.floor(w * 0.95), height: Math.floor(Math.min(h * 0.7, w * 0.5)) }; } }, dariKamera); hidup = true; }
+    else { await cam.start({ facingMode: 'environment' }, { fps: 10, videoConstraints: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } }, dariKamera); hidup = true; }
     $('nyala').textContent = hidup ? 'Matikan Kamera' : 'Nyalakan Kamera';
     return true;
   } catch (err) { tampil('Kamera tidak bisa dibuka. Izinkan akses kamera di browser.\n' + err); return false; }
