@@ -32,10 +32,11 @@
   <button id="nyala">Nyalakan Kamera</button>
   <form id="manual"><input id="kode" placeholder="Atau ketik / scan dengan alat, lalu Enter" autocomplete="off"></form>
   <button id="ganti" hidden>Selesai, ganti anggota</button>
-  <div class="baris">
+  <div class="baris" id="barisStiker">
     <button id="stikerAnggota">PDF stiker anggota</button>
     <button id="stikerBuku">PDF stiker buku</button>
   </div>
+  <button id="keluar">Keluar dari perangkat ini</button>
 </div>
 <p id="pesan">Silakan masuk.</p>
 
@@ -48,9 +49,27 @@ const $ = id => document.getElementById(id);
 let token = '', mode = 'kunjungan', anggota = null, sibuk = false, akhir = '', waktu = 0, cam = null, hidup = false;
 const tampil = t => { $('pesan').textContent = t; };
 
+// Kode kios disimpan di perangkat ini saja.
+function simpanan(nilai) {
+  try {
+    if (nilai === undefined) return localStorage.getItem('pkKios') || '';
+    if (nilai) localStorage.setItem('pkKios', nilai); else localStorage.removeItem('pkKios');
+  } catch (e) {}
+  return '';
+}
+
+function bukaUtama() {
+  $('masuk').hidden = true; $('utama').hidden = false;
+  $('barisStiker').hidden = !token; // stiker hanya setelah login
+  reset();
+  if (!hidup) $('nyala').click();
+}
+
+function keLogin() { $('masuk').hidden = false; $('utama').hidden = true; }
+
 async function api(data) {
   // Tanpa header khusus agar browser tidak mengirim preflight (ditolak Apps Script).
-  const r = await fetch(URL_API, { method: 'POST', body: JSON.stringify({ token, ...data }) });
+  const r = await fetch(URL_API, { method: 'POST', body: JSON.stringify({ token, kios: simpanan(), ...data }) });
   const j = await r.json();
   if (j.error) throw new Error(j.error);
   if (j.success === false) throw new Error(j.message);
@@ -61,11 +80,11 @@ $('masuk').onsubmit = async e => {
   e.preventDefault();
   tampil('Memeriksa...');
   try {
-    token = (await api({ aksi: 'login', nama: $('nama').value, password: $('sandi').value })).token;
+    const h = await api({ aksi: 'login', nama: $('nama').value, password: $('sandi').value });
+    token = h.token;
+    simpanan(h.kios);
     $('sandi').value = '';
-    $('masuk').hidden = true; $('utama').hidden = false;
-    reset();
-    if (!hidup) $('nyala').click();
+    bukaUtama();
   } catch (err) { tampil(err.message); }
 };
 
@@ -117,7 +136,7 @@ async function proses(kode) {
   } catch (err) {
     bunyi(false);
     tampil(err.message);
-    if (/Sesi berakhir/.test(err.message)) { $('masuk').hidden = false; $('utama').hidden = true; }
+    if (/Sesi berakhir/.test(err.message)) { token = ''; simpanan(''); keLogin(); }
   }
   waktu = Date.now(); sibuk = false; tunggu();
 }
@@ -128,6 +147,11 @@ document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
   reset();
 });
 $('ganti').onclick = reset;
+$('keluar').onclick = async () => {
+  token = ''; simpanan('');
+  if (hidup) { await cam.stop(); hidup = false; $('nyala').textContent = 'Nyalakan Kamera'; }
+  keLogin(); tampil('Silakan masuk.');
+};
 $('manual').onsubmit = e => { e.preventDefault(); akhir = ''; proses($('kode').value); $('kode').value = ''; };
 
 $('nyala').onclick = async () => {
@@ -184,6 +208,7 @@ async function stiker(jenis) {
 }
 $('stikerAnggota').onclick = () => stiker('anggota');
 $('stikerBuku').onclick = () => stiker('buku');
+if (simpanan()) bukaUtama(); // perangkat sudah terdaftar, langsung masuk
 </script>
 </body>
 </html>
