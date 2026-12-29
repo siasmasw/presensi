@@ -124,7 +124,7 @@ $('nyala').onclick = async () => {
   try {
     cam = cam || new Html5Qrcode('kamera');
     if (hidup) { await cam.stop(); hidup = false; }
-    else { await cam.start({ facingMode: 'environment' }, { fps: 10, qrbox: (w, h) => { const s = Math.floor(Math.min(w, h) * 0.9); return { width: s, height: s }; } }, proses); hidup = true; }
+    else { await cam.start({ facingMode: 'environment' }, { fps: 10, qrbox: (w, h) => { return { width: Math.floor(w * 0.95), height: Math.floor(h * 0.7) }; } }, proses); hidup = true; }
     $('nyala').textContent = hidup ? 'Matikan Kamera' : 'Nyalakan Kamera';
   } catch (err) { tampil('Kamera tidak bisa dibuka. Izinkan akses kamera di browser.\n' + err); }
 };
