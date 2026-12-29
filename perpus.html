@@ -136,7 +136,9 @@ async function proses(kode) {
     bunyi(true);
   } catch (err) {
     bunyi(false);
-    tampil(err.message);
+    tampil(/^BK[0-9A-F]{8}$/.test(kode) && !anggota
+      ? 'Itu stiker buku. Scan kartu anggota dulu.'
+      : err.message);
     if (/Sesi berakhir/.test(err.message)) { token = ''; simpanan(''); keLogin(); }
   }
   waktu = Date.now(); sibuk = false; tunggu();
