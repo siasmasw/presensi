@@ -39,6 +39,7 @@
     <button data-mode="kunjungan" class="aktif">Kunjungan</button>
     <button data-mode="pinjam">Pinjam</button>
     <button data-mode="kembali">Kembali</button>
+    <button data-mode="opname">Opname</button>
   </div>
   <div id="kamera"></div>
   <button id="nyala">Nyalakan Kamera</button>
@@ -122,7 +123,7 @@ $('masuk').onsubmit = e => {
 
 function reset() {
   clearTimeout(jeda); anggota = null; akhir = ''; $('ganti').hidden = true;
-  tampil('Scan kartu anggota.');
+  tampil(mode === 'opname' ? 'Stok opname: scan stiker buku satu per satu.' : 'Scan kartu anggota.');
 }
 
 let suara, jeda;
@@ -156,6 +157,9 @@ async function proses(kode) {
     if (mode === 'kunjungan') {
       const h = await api({ aksi: 'kunjungan', kode });
       tampil(h.anggota.nama + ' (' + h.anggota.kelas + ')\n' + h.message);
+    } else if (mode === 'opname') {
+      const h = await api({ aksi: 'anggota', opname: true, kode });
+      tampil(h.message);
     } else if (!anggota) {
       const h = await api({ aksi: 'anggota', kode });
       anggota = h.anggota; $('ganti').hidden = false;
